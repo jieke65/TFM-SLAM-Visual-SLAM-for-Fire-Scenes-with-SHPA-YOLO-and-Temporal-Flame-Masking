@@ -1,0 +1,64 @@
+# ============================================================
+# YOLOv8s-seg 全新改进版（零 ECA，多注意力机制缝合）
+# SimAM + ShuffleAttention + CoordAttention + EMA + GCSA + BiFPN
+# 适用于火焰动态特征分割 → ORB-SLAM3 动态剔除
+# ============================================================
+
+nc: 2  # smoke + flame
+depth_multiple: 0.33
+width_multiple: 0.50
+
+# ===== 设计说明 =====
+# Backbone 浅层: C2f_SimAM — 零参数能量注意力 (ICML 2021)
+# Backbone 深层: C2f_ShuffleAtt — 通道洗牌混合注意力 (ICASSP 2021)
+# Neck: CoordAttention + EMA — 位置感知 + 多尺度注意力
+# Neck 输出: GCSA — 全局通道空间联合注意力
+# 连接方式: BiFPN 加权双向特征金字塔 (CVPR 2020)
+# 下采样: DWConv 深度可分离卷积
+
+# ===== Backbone =====
+backbone:
+  # P1/2
+  - [-1, 1, Conv, [64, 3, 2]]               # 0
+  # P2/4
+  - [-1, 1, Conv, [128, 3, 2]]              # 1
+  - [-1, 3, C2f_SimAM, [128, True]]         # 2  浅层: 无参3D注意力
+  # P3/8
+  - [-1, 1, Conv, [256, 3, 2]]              # 3
+  - [-1, 6, C2f_SimAM, [256, True]]         # 4  中层: 无参3D注意力
+  # P4/16
+  - [-1, 1, Conv, [512, 3, 2]]              # 5
+  - [-1, 6, C2f_ShuffleAtt, [512, True]]    # 6  深层: ShuffleAttention通道交互
+  # P5/32
+  - [-1, 1, Conv, [1024, 3, 2]]             # 7
+  - [-1, 3, C2f_ShuffleAtt, [1024, True]]   # 8  深层: ShuffleAttention
+  - [-1, 1, SPPF, [1024, 5]]                # 9  多尺度池化
+
+# ===== Head (BiFPN + 多注意力) =====
+head:
+  # --- P5→P4 上采样 ---
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]     # 10
+  - [[-1, 6], 1, Concat, [1]]                        # 11  cat backbone P4
+  - [-1, 3, C2f_ShuffleAtt, [512]]                   # 12  融合后 ShuffleAtt
+  - [-1, 1, CoordAttention, [512]]                   # 13  位置感知注意力 (火焰定位)
+
+  # --- P4→P3 上采样 ---
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]     # 14
+  - [[-1, 4], 1, Concat, [1]]                        # 15  cat backbone P3
+  - [-1, 3, C2f_SimAM, [256]]                        # 16  浅层融合 无参注意力
+  - [-1, 1, EMA, [256]]                              # 17  多尺度交叉注意力
+
+  # --- P3→P4 下采样 (DWConv) ---
+  - [-1, 1, DWConv, [256, 3, 2]]                    # 18  轻量下采样
+  - [[-1, 13], 1, Concat, [1]]                       # 19  cat 上采样的P4
+  - [-1, 3, C2f_ShuffleAtt, [512]]                   # 20  P4/16 输出
+  - [-1, 1, GCSA, [512]]                             # 21  全局注意力
+
+  # --- P4→P5 下采样 (DWConv) ---
+  - [-1, 1, DWConv, [512, 3, 2]]                    # 22  轻量下采样
+  - [[-1, 9], 1, Concat, [1]]                        # 23  cat backbone P5
+  - [-1, 3, C2f_ShuffleAtt, [1024]]                  # 24  P5/32 输出
+  - [-1, 1, GCSA, [1024]]                            # 25  全局注意力
+
+  # --- Segment Head ---
+  - [[17, 21, 25], 1, Segment, [nc, 32, 256]]       # 26  P3, P4, P5 → Mask
