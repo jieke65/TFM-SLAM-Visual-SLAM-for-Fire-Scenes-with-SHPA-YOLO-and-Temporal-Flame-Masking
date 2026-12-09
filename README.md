@@ -6,12 +6,14 @@ This paper proposes TFM-SLAM, a flame-aware framework integrating SHPA-YOLO, tem
 ## Affiliation:
  - Lei Huang and Ying Xiang are with the Guangdong University of Technology.
 <img width="2003" height="1041" alt="Overall flowchart" src="https://github.com/user-attachments/assets/fbfa6904-04ed-43a0-9a06-c112b2971179" />
+![Uploading Network.jpg…]()
 
 ## Project Structure
-├── YOLO-EB/train.py # Training script  
-├── README.md # Project documentation  
-├── YOLO-EB/mask_point # Segmented flame mask matching  
+├── TFM-SLAM/SHPA-YOLO/train.py # Training script  
+├── TFM-SLAM/Temporal mask processing # The code for performing temporal masking using Kalman filtering  
+├── TFM-SLAM/SLAM # The part of the code that includes the mask channel
 ├── TFM-SLAM/SHPA-YOLO/models # YAML file containing various YOLO configurations and comparison experiments 
+├── README.md # Project documentation  
 ## Dataset
 Please download the dataset（FSD：For flame segmentation training）, and decompress it at the root folder of this repository. The dataset can be found [here](https://github.com/suyixuan123s/Fire-Segmentation-Dataset).
 ## Environment
