@@ -6,7 +6,7 @@ This paper proposes TFM-SLAM, a flame-aware framework integrating SHPA-YOLO, tem
 ## Affiliation:
  - Lei Huang and Ying Xiang are with the Guangdong University of Technology.
 <img width="2003" height="1041" alt="Overall flowchart" src="https://github.com/user-attachments/assets/fbfa6904-04ed-43a0-9a06-c112b2971179" />
-![Uploading Network.jpg…]()
+
 
 ## Project Structure
 ├── TFM-SLAM/SHPA-YOLO/train.py # Training script  
